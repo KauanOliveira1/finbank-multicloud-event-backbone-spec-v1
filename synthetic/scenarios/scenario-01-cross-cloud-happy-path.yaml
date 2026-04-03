@@ -1,0 +1,23 @@
+scenario:
+  id: SCN-01
+  title: Cross-cloud happy path
+  goal: Validate transaction intake and ordered processing for a normal flow.
+steps:
+  - action: create_transaction
+    payload:
+      transaction_id: TX-001
+      account_id: ACC-100
+      amount: 125.50
+      currency: USD
+      sequence: 1
+      source_cloud: onprem
+  - action: process_event
+    payload:
+      event_id: EVT-001
+      account_id: ACC-100
+      sequence: 1
+      event_type: transaction.created
+      source_cloud: onprem
+  - action: get_ordering_state
+    payload:
+      account_id: ACC-100

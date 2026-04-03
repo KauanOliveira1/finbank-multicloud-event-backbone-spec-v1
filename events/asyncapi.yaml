@@ -1,0 +1,131 @@
+asyncapi: 3.0.0
+info:
+  title: FinBank Multi-Cloud Event Backbone Contract
+  version: 1.0.0
+  description: Event baseline for transaction intake, replay and processing outcomes.
+defaultContentType: application/json
+servers:
+  localBroker:
+    host: broker.finbank-backbone.local:9092
+    protocol: kafka
+channels:
+  transactionEvents:
+    address: finbank.transaction
+    messages:
+      transactionCreated:
+        $ref: '#/components/messages/TransactionCreated'
+  processingEvents:
+    address: finbank.processing
+    messages:
+      eventAccepted:
+        $ref: '#/components/messages/EventAccepted'
+      eventDeferred:
+        $ref: '#/components/messages/EventDeferred'
+      eventDuplicateDetected:
+        $ref: '#/components/messages/EventDuplicateDetected'
+  replayEvents:
+    address: finbank.replay
+    messages:
+      replayRequested:
+        $ref: '#/components/messages/ReplayRequested'
+      replayCompleted:
+        $ref: '#/components/messages/ReplayCompleted'
+operations:
+  publishTransactionCreated:
+    action: send
+    channel:
+      $ref: '#/channels/transactionEvents'
+    messages:
+      - $ref: '#/channels/transactionEvents/messages/transactionCreated'
+  publishReplayRequested:
+    action: send
+    channel:
+      $ref: '#/channels/replayEvents'
+    messages:
+      - $ref: '#/channels/replayEvents/messages/replayRequested'
+components:
+  messages:
+    TransactionCreated:
+      name: finbank.transaction.created
+      title: TransactionCreated
+      payload:
+        $ref: '#/components/schemas/TransactionEnvelope'
+    EventAccepted:
+      name: finbank.processing.accepted
+      title: EventAccepted
+      payload:
+        $ref: '#/components/schemas/ProcessingEnvelope'
+    EventDeferred:
+      name: finbank.processing.deferred
+      title: EventDeferred
+      payload:
+        $ref: '#/components/schemas/ProcessingEnvelope'
+    EventDuplicateDetected:
+      name: finbank.processing.duplicate_detected
+      title: EventDuplicateDetected
+      payload:
+        $ref: '#/components/schemas/ProcessingEnvelope'
+    ReplayRequested:
+      name: finbank.replay.requested
+      title: ReplayRequested
+      payload:
+        $ref: '#/components/schemas/ReplayEnvelope'
+    ReplayCompleted:
+      name: finbank.replay.completed
+      title: ReplayCompleted
+      payload:
+        $ref: '#/components/schemas/ReplayEnvelope'
+  schemas:
+    EventEnvelope:
+      type: object
+      required: [event_id, event_type, occurred_at, producer, correlation_id, data]
+      properties:
+        event_id: { type: string }
+        event_type: { type: string }
+        occurred_at: { type: string, format: date-time }
+        producer: { type: string }
+        correlation_id: { type: string }
+        data: {}
+    TransactionEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/EventEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [transaction_id, account_id, amount, currency, sequence, source_cloud]
+              properties:
+                transaction_id: { type: string }
+                account_id: { type: string }
+                amount: { type: number }
+                currency: { type: string }
+                sequence: { type: integer }
+                source_cloud: { type: string }
+    ProcessingEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/EventEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [account_id, sequence, status, reason]
+              properties:
+                account_id: { type: string }
+                sequence: { type: integer }
+                status: { type: string }
+                reason: { type: string }
+    ReplayEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/EventEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [job_id, stream_name, start_offset, end_offset, target_domain, status]
+              properties:
+                job_id: { type: string }
+                stream_name: { type: string }
+                start_offset: { type: integer }
+                end_offset: { type: integer }
+                target_domain: { type: string }
+                status: { type: string }

@@ -1,0 +1,212 @@
+openapi: 3.1.0
+info:
+  title: FinBank Multi-Cloud Event Backbone API
+  version: 1.0.0
+  summary: HTTP API baseline for the executable MVP of a multi-cloud event backbone.
+  description: |
+    Contract-first API for transaction intake, event processing, replay and ordering state.
+servers:
+  - url: https://api.finbank-backbone.local/v1
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+tags:
+  - name: health
+  - name: transactions
+  - name: event-processing
+  - name: replay
+  - name: ordering
+paths:
+  /health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Health status of the backbone stub.
+      responses:
+        '200':
+          description: Service health.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /transactions:
+    post:
+      tags: [transactions]
+      operationId: createTransactionIntent
+      summary: Validate transaction intake and derive multi-cloud publish profile.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTransaction'
+      responses:
+        '200':
+          description: Transaction intake accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionAccepted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /event-processing:
+    post:
+      tags: [event-processing]
+      operationId: processEvent
+      summary: Decide if an event is accepted, deferred or duplicate.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessEventRequest'
+      responses:
+        '200':
+          description: Event processing result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventProcessingResult'
+  /replay-jobs:
+    post:
+      tags: [replay]
+      operationId: createReplayJob
+      summary: Schedule a replay job for a stream and offset range.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReplayJob'
+      responses:
+        '200':
+          description: Replay job scheduled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplayJob'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /accounts/{accountId}/ordering-state:
+    get:
+      tags: [ordering]
+      operationId: getOrderingState
+      summary: Get current ordering state for an account.
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Ordering state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderingStateResponse'
+components:
+  responses:
+    BadRequest:
+      description: Invalid request.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              detail:
+                type: string
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, service]
+      properties:
+        status: { type: string }
+        service: { type: string }
+    CreateTransaction:
+      type: object
+      required: [transaction_id, account_id, amount, currency, sequence, source_cloud]
+      properties:
+        transaction_id: { type: string }
+        account_id: { type: string }
+        amount: { type: number }
+        currency: { type: string }
+        sequence: { type: integer, minimum: 1 }
+        source_cloud:
+          type: string
+          enum: [onprem, aws, azure]
+        target_domains:
+          type: array
+          items: { type: string }
+          default: [risk, analytics]
+        criticality:
+          type: string
+          enum: [normal, high]
+          default: normal
+    TransactionAccepted:
+      type: object
+      required: [transaction_id, account_id, status, partition_key, partition_bucket, timeout_ms, compression_enabled, batch_window_ms]
+      properties:
+        transaction_id: { type: string }
+        account_id: { type: string }
+        status: { type: string, enum: [accepted] }
+        partition_key: { type: string }
+        partition_bucket: { type: integer }
+        timeout_ms: { type: integer }
+        compression_enabled: { type: boolean }
+        batch_window_ms: { type: integer }
+    ProcessEventRequest:
+      type: object
+      required: [event_id, account_id, sequence, event_type, source_cloud]
+      properties:
+        event_id: { type: string }
+        account_id: { type: string }
+        sequence: { type: integer, minimum: 1 }
+        event_type: { type: string }
+        source_cloud:
+          type: string
+          enum: [onprem, aws, azure]
+    EventProcessingResult:
+      type: object
+      required: [event_id, account_id, sequence, status, reason]
+      properties:
+        event_id: { type: string }
+        account_id: { type: string }
+        sequence: { type: integer }
+        status:
+          type: string
+          enum: [accepted, deferred_out_of_order, duplicate]
+        reason: { type: string }
+        last_sequence: { type: integer }
+        pending_sequences:
+          type: array
+          items: { type: integer }
+    CreateReplayJob:
+      type: object
+      required: [stream_name, start_offset, end_offset, reason_code, target_domain]
+      properties:
+        stream_name: { type: string }
+        start_offset: { type: integer, minimum: 0 }
+        end_offset: { type: integer, minimum: 0 }
+        reason_code: { type: string }
+        target_domain:
+          type: string
+          enum: [risk, analytics, reconciliation]
+    ReplayJob:
+      type: object
+      required: [job_id, stream_name, start_offset, end_offset, reason_code, target_domain, status]
+      properties:
+        job_id: { type: string }
+        stream_name: { type: string }
+        start_offset: { type: integer }
+        end_offset: { type: integer }
+        reason_code: { type: string }
+        target_domain: { type: string }
+        status: { type: string, enum: [scheduled] }
+    OrderingStateResponse:
+      type: object
+      required: [account_id, last_sequence, pending_sequences]
+      properties:
+        account_id: { type: string }
+        last_sequence: { type: integer }
+        pending_sequences:
+          type: array
+          items: { type: integer }

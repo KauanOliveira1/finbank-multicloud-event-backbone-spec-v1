@@ -1,0 +1,15 @@
+scenario:
+  id: SCN-02
+  title: Outage and replay recovery
+  goal: Validate replay job creation after outage.
+steps:
+  - action: create_replay_job
+    payload:
+      stream_name: finbank.transaction
+      start_offset: 100
+      end_offset: 125
+      reason_code: post_outage_recovery
+      target_domain: analytics
+  - action: audit_replay_job
+    payload:
+      expected_status: scheduled

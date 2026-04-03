@@ -1,0 +1,15 @@
+scenario:
+  id: SCN-03
+  title: Out-of-order event
+  goal: Validate deferred classification for future sequence.
+steps:
+  - action: process_event
+    payload:
+      event_id: EVT-101
+      account_id: ACC-200
+      sequence: 2
+      event_type: transaction.created
+      source_cloud: aws
+  - action: get_ordering_state
+    payload:
+      account_id: ACC-200

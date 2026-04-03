@@ -1,0 +1,19 @@
+scenario:
+  id: SCN-04
+  title: Duplicate event
+  goal: Validate duplicate detection by event_id.
+steps:
+  - action: process_event
+    payload:
+      event_id: EVT-201
+      account_id: ACC-300
+      sequence: 1
+      event_type: transaction.created
+      source_cloud: azure
+  - action: process_event
+    payload:
+      event_id: EVT-201
+      account_id: ACC-300
+      sequence: 1
+      event_type: transaction.created
+      source_cloud: azure
